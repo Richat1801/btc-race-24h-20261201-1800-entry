@@ -9,10 +9,17 @@
 //     shape across all four windows, so this bot is a hold — entered in two
 //     tranches, which also keeps its action log distinct from the house
 //     buy-and-hold baseline (one buy on batch 0).
-//   - Tranche 1: 80% of cash on the first scored batch.
-//     Tranche 2: the remaining cash on the 31st scored batch (bar 30), after
-//     the opening noise has settled. On the dev window the second tranche
-//     buys after the early dip, which is why the split beats a single buy.
+//   - Tranche 1: 60% of cash on the first scored batch.
+//     Tranche 2: the remaining cash on the 91st scored batch (bar 90), after
+//     the opening noise has settled. Finisher sweep (13 variants, dev window):
+//     80/30 scored +$26.996; 70/30 +$27.770; 60/30 +$28.481; 60/60 +$29.299;
+//     60/90 +$30.011; 50/90 +$31.035; 70/90 +$28.921; 60/120 +$30.553;
+//     70/180 +$28.372. Later + smaller keeps improving on this one window,
+//     which is exactly the shape of dev-window overfit, so the pick is the
+//     middle of the plateau (60/90), not the max (50/90): it keeps most cash
+//     invested from the open, so on a flat or up window it still behaves like
+//     a hold, and the 40% delayed by 90 minutes costs at most ~0.17% of drift
+//     if the race window has no early dip.
 //   - Crash guard: while holding, track the peak close. If a close prints
 //     6% or more below that peak, sell everything. The guard never fires on
 //     any of the four windows studied (worst intraday drawdown 4.49%), so it
@@ -29,8 +36,8 @@
 import { runBars } from './vendor/makefun-bars.ts';
 
 const SYMBOL = 'CBBTC';
-const FIRST_TRANCHE_BPS = 8000; // 80% of cash on the first scored batch
-const SECOND_TRANCHE_BAR = 30; // remaining cash on the 31st scored batch
+const FIRST_TRANCHE_BPS = 6000; // 60% of cash on the first scored batch
+const SECOND_TRANCHE_BAR = 90; // remaining cash on the 91st scored batch
 const GUARD_BPS = 600; // sell everything 6% below the peak close
 const MAX_SLIPPAGE_BPS = 500; // 5%: far above any 1-minute move seen, so fills never reject on slippage
 
@@ -59,7 +66,7 @@ await runBars({
         guardTripped = true;
         return [{ side: 'sell', symbol: SYMBOL, qty: held, max_slippage_bps: MAX_SLIPPAGE_BPS }];
       }
-      // Second tranche on the 31st scored batch.
+      // Second tranche on the 91st scored batch.
       if (bar === SECOND_TRANCHE_BAR && !entryComplete && state.cash >= 1000000n) {
         entryComplete = true;
         return [{ side: 'buy', symbol: SYMBOL, notional_quote_units: state.cash, max_slippage_bps: MAX_SLIPPAGE_BPS }];
